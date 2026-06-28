@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conexión Exclusiva</title>
+    <style>
+        :root {
+            --bg-color: #090611;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --primary: #ff477e;
+            --primary-glow: rgba(255, 71, 126, 0.25);
+            --streak-color: #ff9f43;
+            --text: #ffffff;
+            --text-muted: #94a3b8;
+            --locked-bg: rgba(0, 0, 0, 0.5);
+            --crisis-color: #f59e0b;
+            --owner-color: #a855f7;
+            --owner-glow: rgba(168, 85, 247, 0.25);
+            --verify-color: #2563eb;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+        body {
+            background: radial-gradient(circle at top, #150a26 0%, var(--bg-color) 100%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 450px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 28px;
+            padding: 35px;
+            box-shadow: 0 30px 70px rgba(0,0,0,0.8);
+            display: none;
+        }
+
+        .card.active { display: block; animation: scaleUp 0.35s ease-out forwards; }
+
+        @keyframes scaleUp {
+            from { opacity: 0; transform: scale(0.97) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        h2 {
+            font-size: 1.6rem; margin-bottom: 6px; text-align: center;
+            background: linear-gradient(45deg, var(--primary), #ff85a2);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle { color: var(--text-muted); font-size: 0.85rem; text-align: center; margin-bottom: 25px; }
+
+        .input-group { margin-bottom: 18px; }
+        .input-group label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;}
+        .input-group input, .input-group textarea {
+            width: 100%; padding: 12px 16px; background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border-color); border-radius: 12px; color: var(--text); font-size: 0.95rem; transition: all 0.2s;
+        }
+        .input-group textarea { resize: none; height: 55px; }
+        .input-group input:focus, .input-group textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 10px var(--primary-glow); }
+
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-bottom: 10px; }
+        .btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 15px var(--primary-glow); }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 20px var(--primary-glow); }
+        
+        .switch-link { text-align: center; font-size: 0.85rem; color: var(--text-muted); cursor: pointer; margin-top: 12px; }
+        .switch-link span { color: var(--primary); text-decoration: underline; }
+
+        .couple-bar { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 20px; }
+        .badge { background: rgba(255,255,255,0.06); padding: 5px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border-color); display: inline-flex; align-items: center; gap: 4px; }
+
+        .badge-verify {
+            background: #2563eb; color: white; border-radius: 50%; width: 14px; height: 14px;
+            display: inline-flex; align-items: center; justify-content: center; font-size: 0.55rem; font-weight: bold;
+        }
+
+        .box-style { background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); border-radius: 16px; padding: 16px; margin-bottom: 18px; text-align: center; position: relative; }
+        
+        .locked-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--locked-bg); border-radius: 16px; backdrop-filter: blur(2px);
+            display: flex; justify-content: center; align-items: center;
+            color: rgba(255, 255, 255, 0.7); font-size: 0.85rem; font-weight: 500;
+            z-index: 5;
+        }
+        .unlocked .locked-overlay { display: none; }
+
+        .streak-layout { display: flex; justify-content: space-between; align-items: center; }
+        .streak-val { font-weight: 700; color: var(--streak-color); display: flex; align-items: center; gap: 5px; }
+        .btn-streak { padding: 8px 14px; background: var(--streak-color); color: white; border: none; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+        .btn-streak:disabled { background: rgba(255, 159, 67, 0.15); color: rgba(255,255,255,0.2); cursor: not-allowed; }
+
+        .msg-title { font-size: 0.75rem; color: var(--primary); text-transform: uppercase; text-align: left; margin-bottom: 5px; letter-spacing: 0.5px; }
+        .msg-text { font-style: italic; font-size: 0.95rem; color: #f1f5f9; text-align: left; }
+
+        .digits { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; }
+        .meter-bar { background: rgba(255,255,255,0.05); height: 16px; border-radius: 8px; overflow: hidden; margin: 8px 0; border: 1px solid rgba(255,255,255,0.02); }
+        .meter-fill { height: 100%; width: 50%; background: linear-gradient(90deg, var(--primary), #ff758c); transition: width 0.4s; }
+        
+        .vote-row { display: flex; gap: 10px; margin-top: 10px; }
+        .btn-v { flex: 1; padding: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); color: white; border-radius: 10px; cursor: pointer; font-weight: 500; }
+        .btn-v:disabled { opacity: 0.2; cursor: not-allowed; }
+
+        .btn-breakup { background: transparent; color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.25); font-size: 0.85rem; opacity: 0.6; margin-top: 10px; display: none;}
+        .btn-breakup:hover { background: rgba(239, 68, 68, 0.08); opacity: 1; }
+
+        .screen-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #05040a;
+            z-index: 999; display: none; justify-content: center; align-items: center; flex-direction: column;
+        }
+        .broken-heart { font-size: 6rem; position: relative; animation: shake 0.5s ease-in-out infinite alternate; }
+        @keyframes shake { from { transform: translateX(-4px); } to { transform: translateX(4px); } }
+        .breakup-msg { margin-top: 20px; font-size: 1.1rem; color: #ef4444; font-weight: 600; }
+
+        /* Estilos Exclusivos Panel de Control Owner */
+        .owner-badge {
+            background: linear-gradient(45deg, var(--owner-color), #c084fc);
+            color: white; border-radius: 8px; font-size: 0.75rem; padding: 4px 10px;
+            font-weight: bold; text-transform: uppercase; margin-bottom: 15px; display: inline-block;
+        }
+        .btn-owner { background: var(--owner-color); color: white; box-shadow: 0 4px 12px var(--owner-glow); }
+        .btn-owner:hover { transform: translateY(-2px); box-shadow: 0 6px 18px var(--owner-glow); }
+        .owner-edit-box { background: rgba(168, 85, 247, 0.08); border: 1px dashed var(--owner-color); padding: 12px; border-radius: 12px; margin-top: 10px; text-align: left; display: none; }
+
+        /* Estilos de Alerta Global del Owner */
+        .global-announcement {
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.25) 0%, rgba(255, 71, 126, 0.15) 100%);
+            border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 16px; padding: 14px; margin-bottom: 20px;
+            text-align: left; display: none; box-shadow: 0 4px 15px rgba(168, 85, 247, 0.1);
+        }
+
+        /* Estilos Sala Chat Global */
+        .chat-box { max-height: 180px; overflow-y: auto; text-align: left; padding-right: 5px; margin-bottom: 10px; }
+        .chat-msg { font-size: 0.85rem; margin-bottom: 6px; line-height: 1.3; background: rgba(255,255,255,0.02); padding: 6px 10px; border-radius: 8px; border-left: 2px solid var(--primary); }
+    </style>
+</head>
+<body>
+
+    <div class="screen-overlay" id="breakup-screen">
+        <div class="broken-heart">💔</div>
+        <div class="breakup-msg">El vínculo se ha disuelto de mutuo acuerdo.</div>
+    </div>
+
+    <div class="card active" id="view-login">
+        <h2>Iniciar Sesión</h2>
+        <p class="subtitle">Accede a tu cuenta interactiva</p>
+        <div class="input-group"><label>Usuario</label><input type="text" id="login-user" placeholder="Escribe tu nick"></div>
+        <div class="input-group"><label>Contraseña</label><input type="password" id="login-pass" placeholder="••••••••"></div>
+        <button class="btn btn-primary" onclick="login()">Ingresar</button>
+        <div class="switch-link" onclick="irA('view-register')">¿No tienes cuenta? <span>Regístrate aquí</span></div>
+    </div>
+
+    <div class="card" id="view-register">
+        <h2>Crear Cuenta</h2>
+        <p class="subtitle">Registra tu usuario y contraseña de forma segura</p>
+        <div class="input-group"><label>Elige Usuario (Nickname)</label><input type="text" id="reg-user" placeholder="Ej. andrew"></div>
+        <div class="input-group"><label>Contraseña</label><input type="password" id="reg-pass" placeholder="••••••••"></div>
+        <button class="btn btn-primary" onclick="registrar()">Registrarse</button>
+        <div class="switch-link" onclick="irA('view-login')">¿Ya tienes cuenta? <span>Inicia sesión</span></div>
+    </div>
+
+    <div class="card" id="view-dashboard">
+        <div class="global-announcement" id="owner-announcement-box">
+            <div style="font-size: 0.75rem; color: #c084fc; font-weight: bold; text-transform: uppercase; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
+                📢 Transmisión del Owner Andrew <span class="badge-verify">✓</span>
+            </div>
+            <p style="font-size: 0.9rem; font-style: italic; color: #f8fafc;" id="owner-announcement-text">Sin comunicados actuales.</p>
+        </div>
+
+        <div id="owner-access-bar" style="text-align: center; display: none;">
+            <div class="owner-badge">Acceso Divino Validado (Andrew)</div>
+            <button class="btn btn-owner" style="padding: 8px 12px; font-size: 0.8rem; margin-bottom: 20px;" onclick="irA('view-owner-panel')">⚙️ Consola de Edición Cuántica</button>
+        </div>
+
+        <div class="couple-bar">
+            <div class="badge" id="b-me">Tú</div>
+            <span style="color: var(--primary)" id="heart-status">🤍</span>
+            <div class="badge" id="b-partner">A la espera</div>
+        </div>
+
+        <div id="section-linkage" class="box-style" style="background: rgba(255,255,255,0.01);">
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;" id="linkage-status">Fase Actual: Amigos</p>
+            
+            <div id="incoming-box" style="display: none; background: rgba(255, 71, 126, 0.15); padding: 12px; border-radius: 10px; margin-bottom: 12px;">
+                <p style="font-size: 0.85rem; margin-bottom: 8px;" id="incoming-text">¡Te llegó una solicitud!</p>
+                <button class="btn btn-primary" style="padding: 6px; font-size: 0.8rem; margin: 0;" onclick="aceptarSolicitud()">Aceptar Noviazgo 💖</button>
+            </div>
+
+            <div id="crisis-box" style="display: none; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); padding: 14px; border-radius: 12px; margin-bottom: 12px;">
+                <p style="font-size: 0.85rem; font-weight: 600; color: #fbbf24; margin-bottom: 8px;">⚠️ Tu pareja ha solicitado terminar la relación</p>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-primary" style="background: #ef4444; padding: 6px; font-size: 0.75rem; margin:0;" onclick="confirmarRupturaTotal()">Aceptar Ruptura 💔</button>
+                    <button class="btn btn-primary" style="background: #10b981; padding: 6px; font-size: 0.75rem; margin:0;" onclick="irASalvarRelacion()">Salvar Relación ❤️🩹</button>
+                </div>
+            </div>
+
+            <div id="request-inputs">
+                <div class="input-group" style="margin-bottom: 10px;">
+                    <input type="text" id="target-user" placeholder="Nickname exacto de ella">
+                </div>
+                <button class="btn btn-primary" style="margin: 0; padding: 10px; font-size: 0.9rem;" onclick="enviarSolicitud()">Dejar de ser amigos ➔</button>
+            </div>
+        </div>
+
+        <div class="box-style" id="box-streak">
+            <div class="locked-overlay" id="lock-streak">🔒 Requiere aceptar la solicitud</div>
+            <div class="streak-layout">
+                <div class="streak-val">⚡ Racha: <span id="streak-count">0</span> días</div>
+                <button class="btn-streak" id="btn-streak-act" onclick="activarRacha()">Cuidar Racha</button>
+            </div>
+        </div>
+
+        <div class="box-style" id="box-messages">
+            <div class="locked-overlay" id="lock-messages">🔒 Requiere aceptar la solicitud</div>
+            <div class="msg-title" id="msg-author">Mensaje para ti:</div>
+            <div class="msg-text" id="msg-display">Sin notas guardadas.</div>
+            
+            <div class="input-group" style="margin-top: 15px; margin-bottom: 0;">
+                <textarea id="new-msg" placeholder="Escribe una nota romántica..."></textarea>
+                <button class="btn btn-primary" style="padding: 8px; font-size: 0.8rem; margin-top: 6px; margin-bottom: 0;" onclick="guardarMensaje()">Dejar Nota</button>
+            </div>
+        </div>
+
+        <div class="box-style" id="box-clock">
+            <div class="locked-overlay" id="lock-clock">🔒 Requiere aceptar la solicitud</div>
+            <p style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Tiempo transcurrido del Sí</p>
+            <div class="digits" id="live-clock">00d 00h 00m 00s</div>
+        </div>
+
+        <div class="box-style" id="box-meter">
+            <div class="locked-overlay" id="lock-meter">🔒 Requiere aceptar la solicitud</div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted);">
+                <span>Menos 💔</span><span id="meter-perc">50%</span><span>Más 💖</span>
+            </div>
+            <div class="meter-bar"><div class="meter-fill" id="m-fill"></div></div>
+            <div id="cd-label" style="font-size: 0.75rem; color: #ff9f43; display: none; margin-top: 4px;">Disponible en: <span id="cd-timer">60:00</span></div>
+            <div class="vote-row">
+                <button class="btn-v" id="v-btn-less" onclick="votar(-5)">Menos</button>
+                <button class="btn-v" id="v-btn-more" onclick="votar(5)">Más</button>
+            </div>
+        </div>
+
+        <div class="box-style" style="border-color: rgba(255,255,255,0.15);">
+            <div class="msg-title" style="color: #60a5fa;">💬 Sala de Chat Global</div>
+            <div class="chat-box" id="global-chat-display">
+                <div style="color: var(--text-muted); font-size: 0.8rem;">No hay mensajes en la sala global.</div>
+            </div>
+            <div style="display: flex; gap: 6px;">
+                <input type="text" id="global-chat-input" placeholder="Escribe al mundo..." style="flex: 1; padding: 8px 12px; background: rgba(0,0,0,0.5); border: 1px solid var(--border-color); border-radius: 8px; color: white; font-size: 0.85rem;">
+                <button class="btn btn-primary" style="width: auto; padding: 8px 14px; margin: 0; font-size: 0.85rem;" onclick="enviarMensajeGlobal()">Enviar</button>
+            </div>
+        </div>
+
+        <button class="btn btn-breakup" id="btn-breakup" onclick="solicitarTerminarRelacion()">Terminar Relación</button>
+        <div class="switch-link" onclick="logout()"><span>Cerrar Sesión</span></div>
+    </div>
+
+    <div class="card" id="view-save-love">
+        <h2 style="background: linear-gradient(45deg, #f59e0b, #ff477e);">Sala de Rescate ❤️🩹</h2>
+        <p class="subtitle">Un espacio seguro para recordar por qué empezaron.</p>
+        
+        <div class="box-style" style="background: rgba(245, 158, 11, 0.05); border-color: rgba(245, 158, 11, 0.2); max-height: 180px; overflow-y: auto;">
+            <p style="font-size: 0.9rem; margin-bottom: 10px; font-style: italic; text-align: left;" id="save-chat-display">No hay mensajes de reconciliación aún.</p>
+        </div>
+
+        <div class="input-group">
+            <label>Escribe lo que sientes:</label>
+            <textarea id="save-input-text" placeholder="Razones para no rendirse..."></textarea>
+        </div>
+        <button class="btn btn-primary" style="background: #10b981; box-shadow: none;" onclick="enviarMensajeSalvacion()">Enviar Mensaje</button>
+        <button class="btn btn-primary" style="background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); margin-top: 15px;" onclick="cargarEntornoDashboard()">Volver al Panel</button>
+    </div>
+
+    <div class="card" id="view-owner-panel">
+        <h2 style="background: linear-gradient(45deg, var(--owner-color), #c084fc);">Consola Suprema</h2>
+        <p class="subtitle">Herramientas de alteración de datos de Andrew</p>
+
+        <div class="box-style" style="border-color: var(--owner-color);">
+            <div class="msg-title" style="color: var(--owner-color)">📢 Consola de Anuncios de Owner</div>
+            <div class="input-group" style="margin-top: 8px; margin-bottom: 8px;">
+                <textarea id="owner-announcement-input" placeholder="Escribe un anuncio que verán todos los usuarios..."></textarea>
+            </div>
+            <button class="btn btn-primary btn-owner" style="padding: 8px; font-size: 0.8rem; margin-bottom: 4px;" onclick="ownerPublicarAnuncio()">Emitir Comunicado Global ⚡</button>
+            <button class="btn btn-primary" style="background: #ef4444; padding: 6px; font-size: 0.75rem; margin: 0;" onclick="ownerBorrarAnuncio()">Remover Anuncio Activo</button>
+        </div>
+
+        <div class="box-style" style="border-color: var(--owner-color);">
+            <div class="msg-title" style="color: var(--owner-color)">✔️ Gestión de Verificaciones Estilo TikTok</div>
+            <div class="input-group" style="margin-top: 8px; margin-bottom: 8px;">
+                <input type="text" id="owner-verify-user" placeholder="Nickname del usuario a gestionar">
+            </div>
+            <div style="display: flex; gap: 6px;">
+                <button class="btn btn-primary" style="background: #2563eb; padding: 8px; font-size: 0.8rem; margin: 0; flex: 1;" onclick="ownerCambiarVerificacion(true)">Dar Verificación ✓</button>
+                <button class="btn btn-primary" style="background: #475569; padding: 8px; font-size: 0.8rem; margin: 0; flex: 1;" onclick="ownerCambiarVerificacion(false)">Quitar Verificación</button>
+            </div>
+        </div>
+
+        <div class="box-style" style="border-color: var(--owner-color);">
+            <div class="msg-title" style="color: var(--owner-color)">Modificador de Atributos Directos</div>
+            <div class="input-group" style="margin-top: 8px; margin-bottom: 8px;">
+                <input type="text" id="owner-search-user" placeholder="Escribe nick (ej: andrew o tu pareja)">
+            </div>
+            <button class="btn btn-primary btn-owner" style="padding: 8px; font-size: 0.8rem;" onclick="ownerConsultarYPrepararEdicion()">Buscar y Cargar Datos</button>
+            
+            <div class="owner-edit-box" id="owner-editor-form">
+                <p style="font-size: 0.8rem; color: #c084fc; font-weight: bold; margin-bottom: 10px;" id="owner-editing-title">Modificando ID: N/A</p>
+                
+                <div style="margin-bottom: 10px;">
+                    <label style="font-size: 0.7rem; color: var(--text-muted); display:block; margin-bottom:3px;">DÍAS DE PAREJA:</label>
+                    <input type="number" id="owner-edit-days" style="width:100%; padding:6px; background:rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:white;">
+                </div>
+
+                <div style="margin-bottom: 10px;">
+                    <label style="font-size: 0.7rem; color: var(--text-muted); display:block; margin-bottom:3px;">DÍAS DE RACHA:</label>
+                    <input type="number" id="owner-edit-streak" style="width:100%; padding:6px; background:rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:white;">
+                </div>
+
+                <div style="margin-bottom: 14px;">
+                    <label style="font-size: 0.7rem; color: var(--text-muted); display:block; margin-bottom:3px;">NIVEL DE AMOR: <span id="owner-slider-val" style="color:var(--primary)">50%</span></label>
+                    <input type="range" id="owner-edit-love" min="0" max="100" style="width:100%; cursor: pointer;" oninput="document.getElementById('owner-slider-val').innerText = this.value + '%'">
+                </div>
+
+                <button class="btn btn-primary" style="background:#10b981; padding:8px; font-size:0.8rem; margin:0;" onclick="ownerGuardarModificacionesUniversales()">Aplicar Cambios ⚡</button>
+            </div>
+        </div>
+
+        <div class="box-style" style="border-color: var(--owner-color);">
+            <div class="msg-title" style="color: var(--owner-color)">Cupido Forzado (Matchmaker)</div>
+            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                <input type="text" id="owner-match-1" placeholder="Usuario A" style="width:50%; padding:8px; background:rgba(0,0,0,0.5); border:1px solid var(--border-color); border-radius:8px; color:white;">
+                <input type="text" id="owner-match-2" placeholder="Usuario B" style="width:50%; padding:8px; background:rgba(0,0,0,0.5); border:1px solid var(--border-color); border-radius:8px; color:white;">
+            </div>
+            <button class="btn btn-primary btn-owner" style="padding: 8px; font-size: 0.8rem; margin-top: 10px; margin-bottom: 0;" onclick="ownerForzarMatch()">Vincular Forzosamente ❤️</button>
+        </div>
+
+        <div class="box-style" style="border-color: #ef4444;">
+            <div class="msg-title" style="color: #ef4444">Zona Roja de Destrucción</div>
+            <button class="btn btn-primary" style="background:#b91c1c; padding: 8px; font-size: 0.8rem; margin-top:8px;" onclick="ownerLimpiarCDVotos()">Borrar Bloqueos de Votos</button>
+            <button class="btn btn-primary" style="background:#7f1d1d; padding: 8px; font-size: 0.8rem; margin-top:4px; margin-bottom:0;" onclick="ownerWipeTotal()">Hard Reset (Wipe LocalStorage)</button>
+        </div>
+
+        <button class="btn btn-primary" style="background: transparent; border: 1px solid var(--border-color); color: var(--text-muted); margin-top: 10px;" onclick="cargarEntornoDashboard()">Volver al Panel Principal</button>
+    </div>
+
+    <script>
+        let uAct = "";
+        let pareja = "";
+        let tClock = null, tCD = null;
+        let ownerParejaIdCargado = "";
+
+        window.onload = function() {
+            const usuarioGuardado = sessionStorage.getItem('sesion_activa');
+            if (usuarioGuardado) {
+                uAct = usuarioGuardado;
+                cargarEntornoDashboard();
+            }
+        }
+
+        function irA(id) {
+            document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        // Obtener el objeto completo de cuentas { usuario: contraseña }
+        function obtenerCuentasBD() {
+            return JSON.parse(localStorage.getItem('bd_cuentas_secure') || "{}");
+        }
+
+        function registrar() {
+            const u = document.getElementById('reg-user').value.trim().toLowerCase();
+            const p = document.getElementById('reg-pass').value;
+            
+            if(!u) { alert("Ingresa un nombre de usuario."); return; }
+            if(!p) { alert("Ingresa una contraseña."); return; }
+            
+            let cuentas = obtenerCuentasBD();
+            
+            // Si el usuario ya existe en las cuentas guardadas
+            if(cuentas[u] !== undefined) { 
+                alert("Ese nickname ya existe."); 
+                return; 
+            }
+            
+            // Guardar usuario con su respectiva contraseña
+            cuentas[u] = p;
+            localStorage.setItem('bd_cuentas_secure', JSON.stringify(cuentas));
+            
+            alert("¡Usuario registrado con éxito!");
+            document.getElementById('reg-user').value = "";
+            document.getElementById('reg-pass').value = "";
+            irA('view-login');
+        }
+
+        function login() {
+            const u = document.getElementById('login-user').value.trim().toLowerCase();
+            const p = document.getElementById('login-pass').value;
+            
+            if(!u) { alert("Escribe tu usuario."); return; }
+            if(!p) { alert("Escribe tu contraseña."); return; }
+            
+            let cuentas = obtenerCuentasBD();
+            
+            // Validación estricta: Verificar existencia y coincidencia exacta de contraseña
+            if(cuentas[u] === undefined || cuentas[u] !== p) { 
+                alert("Usuario o contraseña incorrectos."); 
+                return; 
+            }
+            
+            uAct = u;
+            sessionStorage.setItem('sesion_activa', uAct);
+            
+            document.getElementById('login-user').value = "";
+            document.getElementById('login-pass').value = "";
+            cargarEntornoDashboard();
+        }
+
+        function logout() {
+            if(tClock) clearInterval(tClock);
+            if(tCD) clearInterval(tCD);
+            sessionStorage.removeItem('sesion_activa');
+            uAct = ""; pareja = "";
+            irA('view-login');
+        }
+
+        function obtenerIDPareja() {
+            return [uAct, pareja].sort().join("_");
+        }
+
+        function obtenerNombreFormateado(username) {
+            const estaVerificado = localStorage.getItem(`verified_${username}`) === "true" || username === "andrew";
+            return estaVerificado ? `${username} <span class="badge-verify">✓</span>` : username;
+        }
+
+        function cargarEntornoDashboard() {
+            irA('view-dashboard');
+            
+            const aviso = localStorage.getItem('owner_announcement');
+            const boxAviso = document.getElementById('owner-announcement-box');
+            if(aviso) {
+                document.getElementById('owner-announcement-text').innerText = aviso;
+                boxAviso.style.display = 'block';
+            } else {
+                boxAviso.style.display = 'none';
+            }
+
+            document.getElementById('b-me').innerHTML = `Tú (${obtenerNombreFormateado(uAct)})`;
+
+            actualizarChatGlobalUI();
+
+            if (uAct === "andrew") {
+                document.getElementById('owner-access-bar').style.display = 'block';
+                document.getElementById('lock-streak').style.display = "none";
+                document.getElementById('lock-messages').style.display = "none";
+                document.getElementById('lock-clock').style.display = "none";
+                document.getElementById('lock-meter').style.display = "none";
+            } else {
+                document.getElementById('owner-access-bar').style.display = 'none';
+            }
+
+            const rActiva = localStorage.getItem(`rel_con_${uAct}`);
+            if (rActiva) {
+                pareja = rActiva;
+                const idPareja = obtenerIDPareja();
+
+                if(localStorage.getItem(`ruptura_total_${idPareja}`) === "true") {
+                    ejecutarEfectoRupturaFin();
+                    return;
+                }
+
+                document.getElementById('b-partner').innerHTML = obtenerNombreFormateado(pareja);
+                document.getElementById('heart-status').innerText = "❤️";
+                document.getElementById('linkage-status').innerText = "¡Vínculo de Noviazgo Activo!";
+                document.getElementById('request-inputs').style.display = "none";
+                document.getElementById('incoming-box').style.display = "none";
+                document.getElementById('btn-breakup').style.display = "block";
+
+                document.getElementById('box-streak').classList.add('unlocked');
+                document.getElementById('box-messages').classList.add('unlocked');
+                document.getElementById('box-clock').classList.add('unlocked');
+                document.getElementById('box-meter').classList.add('unlocked');
+
+                if(localStorage.getItem(`solicitud_ruptura_de_${pareja}`) === "true") {
+                    document.getElementById('crisis-box').style.display = "block";
+                } else {
+                    document.getElementById('crisis-box').style.display = "none";
+                }
+
+                inicializarLogicaPareja();
+            } else {
+                document.getElementById('b-partner').innerText = "A la espera";
+                document.getElementById('heart-status').innerText = "🤍";
+                document.getElementById('linkage-status').innerText = "Fase Actual: Amigos";
+                document.getElementById('request-inputs').style.display = "block";
+                document.getElementById('btn-breakup').style.display = "none";
+                document.getElementById('crisis-box').style.display = "none";
+
+                if (uAct !== "andrew") {
+                    document.getElementById('box-streak').classList.remove('unlocked');
+                    document.getElementById('box-messages').classList.remove('unlocked');
+                    document.getElementById('box-clock').classList.remove('unlocked');
+                    document.getElementById('box-meter').classList.remove('unlocked');
+                    
+                    document.getElementById('lock-streak').style.display = "flex";
+                    document.getElementById('lock-messages').style.display = "flex";
+                    document.getElementById('lock-clock').style.display = "flex";
+                    document.getElementById('lock-meter').style.display = "flex";
+                }
+
+                const deQuien = localStorage.getItem(`soli_para_${uAct}`);
+                if(deQuien) {
+                    document.getElementById('incoming-text').innerText = `¡${deQuien} te envió una propuesta!`;
+                    document.getElementById('incoming-box').style.display = 'block';
+                } else {
+                    document.getElementById('incoming-box').style.display = 'none';
+                }
+            }
+        }
+
+        function enviarSolicitud() {
+            if(localStorage.getItem(`rel_con_${uAct}`) && uAct !== "andrew") {
+                alert("Ya tienes una relación activa. No puedes enviar solicitudes.");
+                return;
+            }
+
+            const destino = document.getElementById('target-user').value.trim().toLowerCase();
+            if(!destino) return;
+            if(destino === uAct) { alert("No puedes enviarte solicitud a ti mismo."); return; }
+
+            let cuentas = obtenerCuentasBD();
+            if(cuentas[destino] === undefined) { alert(`El usuario [${destino}] no existe.`); return; }
+
+            if(localStorage.getItem(`rel_con_${destino}`) && uAct !== "andrew") {
+                alert(`Lo sentimos, el usuario [${destino}] ya se encuentra en una relación.`);
+                return;
+            }
+
+            localStorage.setItem(`soli_para_${destino}`, uAct);
+            alert(`Solicitud enviada a [${destino}].`);
+        }
+
+        function aceptarSolicitud() {
+            const deQuien = localStorage.getItem(`soli_para_${uAct}`);
+            pareja = deQuien;
+
+            localStorage.setItem(`rel_con_${uAct}`, pareja);
+            localStorage.setItem(`rel_con_${pareja}`, uAct);
+            
+            const idPareja = obtenerIDPareja();
+            if (!localStorage.getItem(`fecha_mutual_${idPareja}`)) {
+                localStorage.setItem(`fecha_mutual_${idPareja}`, new Date().toISOString());
+            }
+            
+            localStorage.removeItem(`soli_para_${uAct}`);
+            cargarEntornoDashboard();
+        }
+
+        function inicializarLogicaPareja() {
+            const idPareja = obtenerIDPareja();
+            const fStr = localStorage.getItem(`fecha_mutual_${idPareja}`);
+            
+            if (fStr) {
+                const fInicio = new Date(fStr);
+                if(tClock) clearInterval(tClock);
+                tClock = setInterval(() => {
+                    const diff = new Date() - fInicio;
+                    const d = Math.floor(diff / 86400000);
+                    const h = Math.floor((diff % 86400000) / 3600000);
+                    const m = Math.floor((diff % 3600000) / 60000);
+                    const s = Math.floor((diff % 60000) / 1000);
+                    const pad = (n) => String(n).padStart(2, '0');
+                    document.getElementById('live-clock').innerText = `${pad(d)}d ${pad(h)}h ${pad(m)}m ${pad(s)}s`;
+                }, 1000);
+            }
+
+            const msgDejado = localStorage.getItem(`msg_de_${pareja}_para_${uAct}`);
+            if(msgDejado) {
+                document.getElementById('msg-author').innerText = `Mensaje de ${pareja}:`;
+                document.getElementById('msg-display').innerText = `"${msgDejado}"`;
+            } else {
+                document.getElementById('msg-author').innerText = `Notas:`;
+                document.getElementById('msg-display').innerText = "Sin notas guardadas.";
+            }
+
+            const barraGuardada = localStorage.getItem(`barra_pct_${idPareja}`);
+            if(barraGuardada) {
+                let pct = parseInt(barraGuardada);
+                document.getElementById('m-fill').style.width = pct + '%';
+                document.getElementById('meter-perc').innerText = pct + '%';
+            }
+
+            chequearVotoCD();
+            chequearRachaUI();
+        }
+
+        function guardarMensaje() {
+            const txt = document.getElementById('new-msg').value.trim();
+            if(!txt) return;
+            localStorage.setItem(`msg_de_${uAct}_para_${pareja}`, txt);
+            alert("Nota guardada.");
+            document.getElementById('new-msg').value = "";
+        }
+
+        function chequearRachaUI() {
+            const idPareja = obtenerIDPareja();
+            let racha = parseInt(localStorage.getItem(`racha_${idPareja}`) || "0");
+            const ultimaAct = localStorage.getItem(`racha_time_${idPareja}`);
+            const btn = document.getElementById('btn-streak-act');
+
+            btn.disabled = false;
+            btn.innerText = "Cuidar Racha";
+
+            if (ultimaAct && uAct !== "andrew") {
+                const hrs = (Date.now() - parseInt(ultimaAct)) / 3600000;
+                if (hrs > 48) { 
+                    racha = 0; 
+                    localStorage.setItem(`racha_${idPareja}`, "0"); 
+                } else if (hrs < 24) { 
+                    btn.disabled = true; 
+                    btn.innerText = "Cuidada hoy ✨"; 
+                }
+            }
+            document.getElementById('streak-count').innerText = racha;
+        }
+
+        function activarRacha() {
+            const idPareja = obtenerIDPareja();
+            let racha = parseInt(localStorage.getItem(`racha_${idPareja}`) || "0") + 1;
+            localStorage.setItem(`racha_${idPareja}`, racha);
+            localStorage.setItem(`racha_time_${idPareja}`, Date.now().toString());
+            chequearRachaUI();
+            alert("¡Racha compartida actualizada!");
+        }
+
+        function votar(v) {
+            const idPareja = obtenerIDPareja();
+            let pctActual = parseInt(localStorage.getItem(`barra_pct_${idPareja}`) || "50");
+            
+            pctActual = Math.max(0, Math.min(100, pctActual + v));
+            localStorage.setItem(`barra_pct_${idPareja}`, pctActual);
+            
+            document.getElementById('m-fill').style.width = pctActual + '%';
+            document.getElementById('meter-perc').innerText = pctActual + '%';
+
+            if (uAct !== "andrew") {
+                const exp = Date.now() + 3600000;
+                localStorage.setItem(`v_cd_${uAct}`, exp);
+                bloquearVotosVisual(3600);
+            }
+        }
+
+        function bloquearVotosVisual(segundos) {
+            const b1 = document.getElementById('v-btn-less');
+            const b2 = document.getElementById('v-btn-more');
+            const lbl = document.getElementById('cd-label');
+            const t = document.getElementById('cd-timer');
+            
+            b1.disabled = true; b2.disabled = true;
+            lbl.style.display = 'block';
+
+            if(tCD) clearInterval(tCD);
+            let r = segundos;
+            tCD = setInterval(() => {
+                r--;
+                if(r <= 0) { 
+                    clearInterval(tCD); 
+                    b1.disabled = false; b2.disabled = false; lbl.style.display = 'none'; 
+                    localStorage.removeItem(`v_cd_${uAct}`); 
+                } else { 
+                    t.innerText = `${String(Math.floor(r/60)).padStart(2,'0')}:${String(r%60).padStart(2,'0')}`; 
+                }
+            }, 1000);
+        }
+
+        function chequearVotoCD() {
+            if (uAct === "andrew") return;
+            const exp = localStorage.getItem(`v_cd_${uAct}`);
+            if(exp) {
+                const diff = Math.floor((parseInt(exp) - Date.now()) / 1000);
+                if(diff > 0) bloquearVotosVisual(diff);
+            }
+        }
+
+        function solicitarTerminarRelacion() {
+            if(!confirm("¿Quieres solicitar la ruptura? Tu pareja recibirá la alerta y podrá elegir hablarlo en la Sala de Rescate.")) return;
+            localStorage.setItem(`solicitud_ruptura_de_${uAct}`, "true");
+            alert("Solicitud enviada.");
+            cargarEntornoDashboard();
+        }
+
+        function irASalvarRelacion() {
+            irA('view-save-love');
+            const idPareja = obtenerIDPareja();
+            const notasSalvacion = localStorage.getItem(`chat_salvar_${idPareja}`) || "Comiencen a hablar aquí... Recuerden lo que sienten.";
+            document.getElementById('save-chat-display').innerHTML = notasSalvacion;
+        }
+
+        function enviarMensajeSalvacion() {
+            const txt = document.getElementById('save-input-text').value.trim();
+            if(!txt) return;
+            const idPareja = obtenerIDPareja();
+            
+            let historial = localStorage.getItem(`chat_salvar_${idPareja}`) || "";
+            historial += `<br><strong>${uAct}:</strong> "${txt}"`;
+            localStorage.setItem(`chat_salvar_${idPareja}`, historial);
+            
+            localStorage.removeItem(`solicitud_ruptura_de_${pareja}`);
+            localStorage.removeItem(`solicitud_ruptura_de_${uAct}`);
+            
+            document.getElementById('save-chat-display').innerHTML = historial;
+            document.getElementById('save-input-text').value = "";
+            alert("Mensaje enviado. La ruptura queda suspendida temporalmente.");
+        }
+
+        function confirmarRupturaTotal() {
+            if(!confirm("¿Confirmas la ruptura definitiva de mutuo acuerdo?")) return;
+            const idPareja = obtenerIDPareja();
+            localStorage.setItem(`ruptura_total_${idPareja}`, "true");
+            ejecutarEfectoRupturaFin();
+        }
+
+        function ejecutarEfectoRupturaFin() {
+            const idPareja = obtenerIDPareja();
+            
+            localStorage.removeItem(`rel_con_${uAct}`);
+            localStorage.removeItem(`rel_con_${pareja}`);
+            localStorage.removeItem(`fecha_mutual_${idPareja}`);
+            localStorage.removeItem(`barra_pct_${idPareja}`);
+            localStorage.removeItem(`racha_${idPareja}`);
+            localStorage.removeItem(`racha_time_${idPareja}`);
+            localStorage.removeItem(`solicitud_ruptura_de_${uAct}`);
+            localStorage.removeItem(`solicitud_ruptura_de_${pareja}`);
+            localStorage.removeItem(`chat_salvar_${idPareja}`);
+            localStorage.removeItem(`ruptura_total_${idPareja}`);
+
+            const overlay = document.getElementById('breakup-screen');
+            overlay.style.display = 'flex';
+
+            setTimeout(() => {
+                overlay.style.display = 'none';
+                logout();
+            }, 4000);
+        }
+
+        function enviarMensajeGlobal() {
+            const input = document.getElementById('global-chat-input');
+            const txt = input.value.trim();
+            if(!txt) return;
+
+            let chatGlobal = JSON.parse(localStorage.getItem('chat_global_msgs') || "[]");
+            chatGlobal.push({ user: uAct, msg: txt, time: Date.now() });
+            localStorage.setItem('chat_global_msgs', JSON.stringify(chatGlobal));
+
+            input.value = "";
+            actualizarChatGlobalUI();
+        }
+
+        function actualizarChatGlobalUI() {
+            const display = document.getElementById('global-chat-display');
+            let chatGlobal = JSON.parse(localStorage.getItem('chat_global_msgs') || "[]");
+
+            if(chatGlobal.length === 0) {
+                display.innerHTML = `<div style="color: var(--text-muted); font-size: 0.8rem;">No hay mensajes en la sala global.</div>`;
+                return;
+            }
+
+            display.innerHTML = chatGlobal.map(c => {
+                return `<div class="chat-msg"><strong>${obtenerNombreFormateado(c.user)}:</strong> ${c.msg}</div>`;
+            }).join('');
+            display.scrollTop = display.scrollHeight;
+        }
+
+        /* LOGICA PANEL DE OWNER (ANDREW) */
+        function ownerPublicarAnuncio() {
+            if(uAct !== "andrew") return;
+            const txt = document.getElementById('owner-announcement-input').value.trim();
+            if(!txt) return;
+
+            localStorage.setItem('owner_announcement', txt);
+            alert("¡Anuncio global publicado!");
+            document.getElementById('owner-announcement-input').value = "";
+        }
+
+        function ownerBorrarAnuncio() {
+            if(uAct !== "andrew") return;
+            localStorage.removeItem('owner_announcement');
+            alert("Anuncio removido.");
+        }
+
+        function ownerCambiarVerificacion(status) {
+            if(uAct !== "andrew") return;
+            const target = document.getElementById('owner-verify-user').value.trim().toLowerCase();
+            if(!target) return;
+
+            let cuentas = obtenerCuentasBD();
+            if(cuentas[target] === undefined && target !== "andrew") { alert("Ese usuario no existe registrado."); return; }
+
+            localStorage.setItem(`verified_${target}`, status ? "true" : "false");
+            alert(`Verificación ${status ? 'concedida' : 'removida'} para [${target}]`);
+            document.getElementById('owner-verify-user').value = "";
+            cargarEntornoDashboard();
+        }
+
+        function ownerConsultarYPrepararEdicion() {
+            if(uAct !== "andrew") return;
+            const target = document.getElementById('owner-search-user').value.trim().toLowerCase();
+            if(!target) return;
+
+            let cuentas = obtenerCuentasBD();
+            if(cuentas[target] === undefined) { alert("Ese usuario no existe registrado en la BD."); return; }
+
+            const rel = localStorage.getItem(`rel_con_${target}`);
+            if(!rel) {
+                alert(`El usuario [${target}] está soltero. Vincúlalo primero.`);
+                document.getElementById('owner-editor-form').style.display = "none";
+                return;
+            }
+
+            ownerParejaIdCargado = [target, rel].sort().join("_");
+            document.getElementById('owner-editing-title').innerText = `MODIFICANDO RELACIÓN DE: ${target.toUpperCase()} & ${rel.toUpperCase()}`;
+            
+            const fStr = localStorage.getItem(`fecha_mutual_${ownerParejaIdCargado}`);
+            let diasActuales = 0;
+            if(fStr) {
+                const diff = new Date() - new Date(fStr);
+                diasActuales = Math.floor(diff / 86400000);
+            }
+            document.getElementById('owner-edit-days').value = diasActuales;
+
+            const rachaActual = localStorage.getItem(`racha_${ownerParejaIdCargado}`) || "0";
+            document.getElementById('owner-edit-streak').value = rachaActual;
+
+            const amorActual = localStorage.getItem(`barra_pct_${ownerParejaIdCargado}`) || "50";
+            document.getElementById('owner-edit-love').value = amorActual;
+            document.getElementById('owner-slider-val').innerText = amorActual + "%";
+
+            document.getElementById('owner-editor-form').style.display = "block";
+        }
+
+        function ownerGuardarModificacionesUniversales() {
+            if(uAct !== "andrew" || !ownerParejaIdCargado) return;
+
+            const nuevosDias = parseInt(document.getElementById('owner-edit-days').value) || 0;
+            const nuevaRacha = parseInt(document.getElementById('owner-edit-streak').value) || 0;
+            const nuevoAmor = document.getElementById('owner-edit-love').value;
+
+            const msAtras = nuevosDias * 86400000;
+            const nuevaFechaObj = new Date(Date.now() - msAtras);
+            localStorage.setItem(`fecha_mutual_${ownerParejaIdCargado}`, nuevaFechaObj.toISOString());
+            localStorage.setItem(`racha_${ownerParejaIdCargado}`, nuevaRacha.toString());
+            localStorage.setItem(`barra_pct_${ownerParejaIdCargado}`, nuevoAmor.toString());
+
+            alert("Parámetros cuánticos modificados con éxito.");
+            document.getElementById('owner-editor-form').style.display = "none";
+            cargarEntornoDashboard();
+        }
+
+        function ownerForzarMatch() {
+            if(uAct !== "andrew") return;
+            const u1 = document.getElementById('owner-match-1').value.trim().toLowerCase();
+            const u2 = document.getElementById('owner-match-2').value.trim().toLowerCase();
+
+            if(!u1 || !u2) { alert("Ingresa ambos nicks"); return; }
+            let cuentas = obtenerCuentasBD();
+            if(cuentas[u1] === undefined || cuentas[u2] === undefined) { alert("Uno o ambos usuarios no existen en la BD."); return; }
+
+            localStorage.setItem(`rel_con_${u1}`, u2);
+            localStorage.setItem(`rel_con_${u2}`, u1);
+
+            const idCpl = [u1, u2].sort().join("_");
+            localStorage.setItem(`fecha_mutual_${idCpl}`, new Date().toISOString());
+            localStorage.setItem(`barra_pct_${idCpl}`, "100");
+            
+            alert(`Forzado con éxito: ${u1} 💖 ${u2}`);
+            cargarEntornoDashboard();
+        }
+
+        function ownerLimpiarCDVotos() {
+            if(uAct !== "andrew") return;
+            let cuentas = obtenerCuentasBD();
+            Object.keys(cuentas).forEach(u => localStorage.removeItem(`v_cd_${u}`));
+            alert("Todos los cooldowns de votaciones han sido reducidos a cero.");
+        }
+
+        function ownerWipeTotal() {
+            if(uAct !== "andrew") return;
+            if(!confirm("¿Resetear toda la base de datos?")) return;
+            localStorage.clear();
+            alert("Aplicación vaciada.");
+            logout();
+        }
+    </script>
+</body>
+</html>
